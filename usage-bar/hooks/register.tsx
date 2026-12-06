@@ -21,7 +21,7 @@ const FILL = {
   error: ['#ffb0a8', '#ec4f45', '#9c1f18'],
 } as const
 
-const svgBar = (percent: number) => {
+const svgBar = (percent: number, x = 0) => {
   const W = BAR_WIDTH
   const H = BAR_HEIGHT
   const r = H / 2
@@ -51,7 +51,7 @@ const svgBar = (percent: number) => {
       `<rect x="${(ix + w - 1).toFixed(1)}" y="${ix}" width="1" height="${ih}" fill="#fff" fill-opacity="0.35"/>`
     : ''
 
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">` +
+  return `<svg x="${x}" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">` +
     defs +
     `<rect x="0" y="0" width="${W}" height="${H}" rx="${r}" fill="url(#bezel)"/>` +
     `<rect x="0.5" y="0.5" width="${W - 1}" height="${H - 1}" rx="${r - 0.5}" fill="none" stroke="#000" stroke-opacity="0.45" stroke-width="0.6"/>` +
@@ -60,6 +60,29 @@ const svgBar = (percent: number) => {
     liquid +
     `<rect x="${ix + 1}" y="${ix + 0.6}" width="${iw - 2}" height="${(ih * 0.42).toFixed(2)}" rx="${(ih * 0.21).toFixed(2)}" fill="url(#gloss)"/>` +
     '</g></svg>'
+}
+
+// VS Code's smallest Text size is caption, so the row's words are drawn in the image.
+const FONT_SIZE = 8
+const LABEL_WIDTH = 34
+const PCT_WIDTH = 22
+const RESET_WIDTH = 50
+const ROW_WIDTH = LABEL_WIDTH + BAR_WIDTH + PCT_WIDTH + RESET_WIDTH
+
+const svgRow = (label: string, percent: number, reset: string) => {
+  const y = BAR_HEIGHT / 2
+  const text = (x: number, anchor: string, weight: number, body: string) =>
+    `<text x="${x}" y="${y}" dominant-baseline="central" text-anchor="${anchor}" font-weight="${weight}">${body}</text>`
+  const pctEnd = LABEL_WIDTH + BAR_WIDTH + PCT_WIDTH - 2
+
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${ROW_WIDTH}" height="${BAR_HEIGHT}" viewBox="0 0 ${ROW_WIDTH} ${BAR_HEIGHT}">` +
+    `<g font-family="-apple-system, 'Segoe UI', sans-serif" font-size="${FONT_SIZE}" fill="#8a8a8a">` +
+    text(0, 'start', 400, label) +
+    text(pctEnd, 'end', 600, `${Math.round(percent)}%`) +
+    (reset ? text(pctEnd + 4, 'start', 400, reset) : '') +
+    '</g>' +
+    svgBar(percent, LABEL_WIDTH) +
+    '</svg>'
 }
 
 const toLimit = ({ kind, percentUsed, resetsAt }: Limit): Limit =>
@@ -138,19 +161,22 @@ export const register: Register = on => {
       const percent = w.limit!.percentUsed
       const reset = untilReset(w.limit!.resetsAt, now)
 
+      if (Svg !== undefined) {
+        return (
+          <Svg key={w.kind} source={svgRow(w.label, percent, reset)} alt={`${w.label} ${Math.round(percent)}%`} width={ROW_WIDTH} height={BAR_HEIGHT} />
+        )
+      }
+
       return (
         <Box key={w.kind} flexDirection="row" gap={1} alignItems="center">
           <Box width={7}><Text size="caption" dimColor>{w.label}</Text></Box>
-          {Svg === undefined ? (
-            <Text color={colorFor(percent)}>{bar(percent)}</Text>
-          ) : (
-            <Svg source={svgBar(percent)} alt={`${w.label} ${Math.round(percent)}%`} width={BAR_WIDTH} height={BAR_HEIGHT} />
-          )}
+          <Text color={colorFor(percent)}>{bar(percent)}</Text>
           <Text size="caption" tabular>{Math.round(percent)}%</Text>
           {reset ? <Text size="caption" dimColor>{reset}</Text> : null}
         </Box>
       )
     }
+
     return <Box flexDirection="column">{shown.map(usageRow)}</Box>
   })
 }
