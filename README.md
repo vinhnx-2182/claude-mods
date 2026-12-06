@@ -4,10 +4,9 @@ Personal Claude Code mods, served as a local plugin marketplace (`local-mods`).
 
 ## usage-bar
 
-A band above the prompt box showing plan usage and an effort switch:
+A band above the prompt box showing plan usage:
 
 - `session` and `weekly` bars from the 5-hour and 7-day rate-limit windows, with the time left until each resets.
-- `effort` buttons (low → max); a press runs `/effort <level>`.
 
 Needs a claude.ai Pro / Max / Ultra plan for the usage figures, and hooks enabled (`disableAllHooks` not `true`).
 

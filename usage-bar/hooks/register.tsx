@@ -1,26 +1,9 @@
 import { atom, read, update } from 'claude-code'
-import type { EngineInterface, Register } from 'claude-code'
+import type { Register } from 'claude-code'
 
 import type { Limit, Limits } from '../types'
 
-const EFFORT_ON = '#7aa2ff'
-
-const PANE = 'usage-bar-controls'
-
 const limits = atom({ plugin: 'usage-bar', key: 'limits' } as const, [] as Limits)
-const model = atom({ plugin: 'usage-bar', key: 'model' } as const, '')
-const effort = atom({ plugin: 'usage-bar', key: 'effort' } as const, null as string | null)
-
-const MODELS = [
-  { id: 'sonnet', label: 'Sonnet' },
-  { id: 'opus', label: 'Opus' },
-] as const
-
-const EFFORTS_LIST = ['low', 'medium', 'high', 'xhigh', 'max'] as const
-
-const modelOptions = MODELS.map(m => ({ value: m.id, label: m.label }))
-const effortOptions = EFFORTS_LIST.map(level => ({ value: level, label: level }))
-
 
 const WINDOWS = [
   { kind: 'five_hour', label: 'session' },
@@ -114,52 +97,11 @@ const untilReset = (resetsAt: string | undefined, now: number) => {
   return hours > 0 ? `reset ${hours}h${String(mins).padStart(2, '0')}m` : `reset ${mins}m`
 }
 
-async function refresh($: EngineInterface) {
-  try {
-    const name = await $.session.model()
-    await update($, model, () => name)
-  } catch {}
-
-  try {
-    const row = (await $.config.list()).find(r => /effort/i.test(r.key))
-
-    if (row && typeof row.value === 'string') {
-      const value = row.value
-      await update($, effort, () => value)
-    }
-  } catch {}
-}
-
-async function run($: EngineInterface, command: string, args: string) {
-  try {
-    await $.command.run({ command, args })
-  } catch {}
-
-  if (command === 'effort') {
-    await update($, effort, () => args)
-  }
-
-  await refresh($)
-}
-
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     const result = await next(e)
-    void $.ui.close({ id: PANE }).catch(() => {})
     const { rateLimits } = await $.session.usage()
     await update($, limits, () => rateLimits.map(toLimit))
-    await refresh($)
-
-    return result
-  })
-
-  on('command.run', { command: 'effort' }, async ($, e, next) => {
-    const result = await next(e)
-    const level = e.args.trim().toLowerCase()
-
-    if ((EFFORTS_LIST as readonly string[]).includes(level)) {
-      await update($, effort, () => level)
-    }
 
     return result
   })
@@ -168,8 +110,6 @@ export const register: Register = on => {
     if (e.changed.includes('rateLimits')) {
       await update($, limits, () => e.rateLimits.map(toLimit))
     }
-
-    await refresh($)
 
     return next(e)
   })
@@ -193,8 +133,6 @@ export const register: Register = on => {
     const elements = $.ui.resolve(e)
     const { Box, Text } = elements
     const Svg = 'Svg' in elements ? elements.Svg : undefined
-    const { Button } = elements
-    const currentEffort = await read($, effort)
 
     const usageRow = (w: (typeof shown)[number]) => {
       const percent = w.limit!.percentUsed
@@ -213,29 +151,6 @@ export const register: Register = on => {
         </Box>
       )
     }
-    const [first, ...rest] = shown
-
-    return (
-      <Box flexDirection="column">
-        <Box flexDirection="row" flexWrap="nowrap" justifyContent="space-between" alignItems="center">
-          {first ? usageRow(first) : <Box />}
-          <Box flexDirection="row" flexShrink={0} alignItems="center" gap={1}>
-            <Text size="caption" dimColor>effort</Text>
-            <Box flexDirection="row">
-              {EFFORTS_LIST.map((level, i) => (
-                <Button
-                  key={`effort-${level}`}
-                  variant={level === currentEffort ? 'primary' : 'secondary'}
-                  onPress={() => run($, 'effort', level)}
-                >
-                  <Text size="caption" mono>{level === currentEffort ? '●' : '○'}</Text>
-                </Button>
-              ))}
-            </Box>
-          </Box>
-        </Box>
-        {rest.map(usageRow)}
-      </Box>
-    )
+    return <Box flexDirection="column">{shown.map(usageRow)}</Box>
   })
 }
