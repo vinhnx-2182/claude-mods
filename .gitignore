@@ -1,0 +1,4 @@
+.DS_Store
+*.log
+.claude-plugin/types/
+usage-bar/.claude-plugin/types/
